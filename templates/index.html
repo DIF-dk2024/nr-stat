@@ -1,0 +1,459 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Numerical Dashboard — Interactive v13 (multi-brush + controls)</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+  :root{--bg:#0b0b0c;--card:#141417;--ink:#e9eaee;--muted:#a2a6b0;--accent:#7dd3fc}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial}
+  .wrap{max-width:1320px;margin:20px auto;padding:0 16px}
+  header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  h1{margin:0;font-size:clamp(18px,3vw,24px)}
+  .controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .controls select,.controls input[type=password],.controls button{background:#0f0f12;border:1px solid #2a2b30;border-radius:10px;color:var(--ink);padding:6px 8px}
+  .controls button{cursor:pointer}
+  .controls button:hover{border-color:#3b3b42}
+  .controls select:disabled{opacity:.55;cursor:not-allowed}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .card{background:var(--card);border:1px solid #1f2024;border-radius:14px;padding:12px}
+  .panel{display:grid;gap:8px}
+  .panel .panel-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .panel .panel-controls label{font-size:12px;color:var(--muted)}
+  .panel .panel-controls input{width:110px;background:#0f0f12;border:1px solid #2a2b30;border-radius:10px;color:var(--ink);padding:6px 8px}
+  .panel .panel-controls button{background:#0f0f12;border:1px solid #2a2b30;border-radius:10px;color:var(--ink);padding:6px 10px;cursor:pointer}
+  .panel .panel-controls button:hover{border-color:#3b3b42}
+  .chart{width:100%;height:360px}
+  .stats{font-size:12px;color:var(--muted)}
+  .stats b{color:var(--ink)}
+  #links{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:6px}
+  a{color:var(--accent)}
+  #log{font-size:12px;color:var(--muted);white-space:pre-wrap;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Numerical Dashboard — Interactive v13</h1>
+    <div class="controls">
+      <input id="dataPassword" type="password" placeholder="Password" autocomplete="current-password" />
+      <button id="unlockData">Unlock data</button>
+      <select id="dataSelect" disabled>
+        <option value="">Choose data file</option>
+      </select>
+      <button id="clearAll">Clear all</button>
+      <span id="dataStatus" class="stats"></span>
+    </div>
+  </header>
+
+  <div class="card" style="margin-bottom:14px">
+    <div class="controls">
+      <label for="roomFilter">Rooms</label>
+      <select id="roomFilter">
+        <option value="">All rooms</option>
+      </select>
+      <span id="roomInfo" class="stats"></span>
+      <label for="districtFilter">District</label>
+      <select id="districtFilter">
+        <option value="">All districts</option>
+      </select>
+      <span id="districtInfo" class="stats"></span>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- PRICE -->
+    <div class="card panel">
+      <div class="panel-controls" data-key="price">
+        <strong>Price (₸)</strong>
+        <label>Bins</label><input id="bins_price" type="number" min="5" max="200" step="1" value="40" />
+        <label>Min</label><input id="min_price" type="number" placeholder="auto" />
+        <label>Max</label><input id="max_price" type="number" placeholder="auto" />
+        <button data-apply="price">Apply</button>
+        <button data-reset="price" title="Reset controls and brush for Price">Reset</button>
+      </div>
+      <div id="chart_price" class="chart"></div>
+      <div id="stats_price" class="stats"></div>
+    </div>
+
+    <!-- PPM2 -->
+    <div class="card panel">
+      <div class="panel-controls" data-key="ppm2">
+        <strong>Price per m² (₸/m²)</strong>
+        <label>Bins</label><input id="bins_ppm2" type="number" min="5" max="200" step="1" value="40" />
+        <label>Min</label><input id="min_ppm2" type="number" placeholder="auto" />
+        <label>Max</label><input id="max_ppm2" type="number" placeholder="auto" />
+        <button data-apply="ppm2">Apply</button>
+        <button data-reset="ppm2" title="Reset controls and brush for ₸/m²">Reset</button>
+      </div>
+      <div id="chart_ppm2" class="chart"></div>
+      <div id="stats_ppm2" class="stats"></div>
+    </div>
+
+    <!-- AREA -->
+    <div class="card panel">
+      <div class="panel-controls" data-key="area">
+        <strong>Area (m²)</strong>
+        <label>Bins</label><input id="bins_area" type="number" min="5" max="200" step="1" value="40" />
+        <label>Min</label><input id="min_area" type="number" placeholder="auto" />
+        <label>Max</label><input id="max_area" type="number" placeholder="auto" />
+        <button data-apply="area">Apply</button>
+        <button data-reset="area" title="Reset controls and brush for Area">Reset</button>
+      </div>
+      <div id="chart_area" class="chart"></div>
+      <div id="stats_area" class="stats"></div>
+    </div>
+
+    <!-- FLOOR -->
+    <div class="card panel">
+      <div class="panel-controls" data-key="floor">
+        <strong>Floor (current)</strong>
+        <label>Bins</label><input id="bins_floor" type="number" min="1" max="100" step="1" value="30" />
+        <label>Min</label><input id="min_floor" type="number" placeholder="auto" />
+        <label>Max</label><input id="max_floor" type="number" placeholder="auto" />
+        <button data-apply="floor">Apply</button>
+        <button data-reset="floor" title="Reset controls and brush for Floor">Reset</button>
+      </div>
+      <div id="chart_floor" class="chart"></div>
+      <div id="stats_floor" class="stats"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div id="log"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const charts = {price:'chart_price', ppm2:'chart_ppm2', area:'chart_area', floor:'chart_floor'};
+  const statsDiv = {price:'stats_price', ppm2:'stats_ppm2', area:'stats_area', floor:'stats_floor'};
+  const dataPassword = document.getElementById('dataPassword');
+  const unlockDataBtn = document.getElementById('unlockData');
+  const dataSelect = document.getElementById('dataSelect');
+  const dataStatus = document.getElementById('dataStatus');
+  const clearAllBtn = document.getElementById('clearAll');
+  const roomFilter = document.getElementById('roomFilter');
+  const roomInfo = document.getElementById('roomInfo');
+  const districtFilter = document.getElementById('districtFilter');
+  const districtInfo = document.getElementById('districtInfo');
+
+  let rows = []; // {price, area, ppm2, floor, rooms, district, url}
+  // Controls (min/max/nbins) for each metric
+  const filters = {price:{min:null,max:null,nbins:40}, ppm2:{min:null,max:null,nbins:40}, area:{min:null,max:null,nbins:40}, floor:{min:null,max:null,nbins:30}};
+  // Brush selection ranges per metric (set via drag)
+  const brush = {price:null, ppm2:null, area:null, floor:null}; // each: {xmin,xmax}
+  const roomState = {selected:null}; // null = all rooms
+  const districtState = {selected:''}; // empty = all districts
+
+  const isHttp = s=>/^https?:\/\//i.test(String(s||''));
+  const fmt = n=> new Intl.NumberFormat('ru-RU').format(Math.round(n));
+  const quantile=(arr,q)=>{ if(!arr.length) return NaN; const a=[...arr].sort((x,y)=>x-y); const p=(a.length-1)*q; const b=Math.floor(p); const r=p-b; return a[b]+(a[b+1]!==undefined?r*(a[b+1]-a[b]):0); };
+  const normalize = s => String(s||'').replace(/\u202f/g,' ').replace(/\u00A0/g,' ').trim();
+  const parseRooms = raw => {
+    const s = String(raw||'').trim();
+    if(!s) return null;
+    if(/studio|студ/i.test(s)) return 0;
+    const m = s.match(/(\d+)/);
+    if(!m) return null;
+    const n = Number(m[1]);
+    return Number.isInteger(n) ? n : null;
+  };
+
+  function parseCSV(text){
+    const head = (text.split(/\r?\n/)[0]||'');
+    let delim = head.split(';').length > head.split(',').length ? ';' : ',';
+    const out=[]; let row=[]; let field=''; let q=false;
+    for(let i=0;i<text.length;i++){
+      const ch=text[i];
+      if(ch==='"'){
+        if(q && text[i+1]==='"'){ field+='"'; i++; }
+        else { q=!q; }
+      } else if(!q && ch===delim){ row.push(field); field=''; }
+      else if(!q && (ch==='\n'||ch==='\r')){ if(ch==='\r'&&text[i+1]==='\n') i++; row.push(field); field=''; out.push(row.map(normalize)); row=[]; }
+      else { field+=ch; }
+    }
+    if(field!=='' || row.length){ row.push(field); out.push(row.map(normalize)); }
+    return out.filter(r=>r.some(c=>c && c!=='')).map(r=>r.map(c=>c.trim()));
+  }
+  const headerIndex=(headers,aliases)=>{ const norm=s=>s.toLowerCase().replace(/\s+/g,' ').trim(); const map=new Map(headers.map((h,i)=>[norm(h),i])); for(const a of aliases){ const idx=map.get(norm(a)); if(Number.isInteger(idx)) return idx; } return null; };
+
+  function parseAny(text){
+    text = text.replace(/\r\n/g,'\n');
+    const first = text.split('\n')[0]||'';
+    const looksCSV = /[,;].+/.test(first);
+    if(looksCSV){
+      const arr = parseCSV(text);
+      if(arr.length>=2){
+        const head = arr[0];
+        const data = arr.slice(1);
+        const iPrice = headerIndex(head, ['Price','Ð¦ÐµÐ½Ð°','Price (KZT)','Price KZT']);
+        const iArea  = headerIndex(head, [ 'Size (m²)','Size (m2)','Size (m^2)','Size m2','Size','Area','Площадь','Size (mÂ²)','ÐŸÐ»Ð¾Ñ‰Ð°Ð´ÑŒ' ]);
+        const iRooms = headerIndex(head, ['Number of Rooms','Rooms','Room','Bedrooms','Bedroom','Beds','Комнат','Комнатность','Количество комнат','Комнаты']);
+        const iFloor = headerIndex(head, ['Floor','Ð­Ñ‚Ð°Ð¶']);
+        const iDistrict = headerIndex(head, ['District']);
+        const iLink  = headerIndex(head, ['Link','URL','Url','Ð¡ÑÑ‹Ð»ÐºÐ°']);
+        const out=[];
+        for(const p of data){
+          const url = iLink!=null && p[iLink] ? p[iLink] : (p.find(isHttp)||'');
+          let price=null; if(iPrice!=null && p[iPrice]){ const digits=String(p[iPrice]).replace(/^Ð¾Ñ‚\s*/i,'').replace(/[^0-9]/g,''); if(digits.length>=5) price=Number(digits); }
+          let area=null; if(iArea!=null && p[iArea]){ const m=String(p[iArea]).match(/[\d.,]+/); const val=m?Number(m[0].replace(',', '.')):NaN; if(Number.isFinite(val)) area=val; }
+          let rooms=null; if(iRooms!=null && p[iRooms]){ rooms=parseRooms(p[iRooms]); }
+          let floor=null; if(iFloor!=null && p[iFloor]){ const raw=String(p[iFloor]); const m=raw.match(/(\d+)\s*\/\s*(\d+)/)||raw.match(/(\d+)/); if(m) floor=Number(m[1]); }
+          const rawDistrict = iDistrict!=null && p[iDistrict] ? String(p[iDistrict]).trim() : '';
+          const district = /р-н/i.test(rawDistrict) ? rawDistrict : '';
+          const ppm2 = (Number.isFinite(price)&&Number.isFinite(area)&&area>0)? price/area : null;
+          if(price!=null || area!=null || floor!=null) out.push({price, area, ppm2, floor, rooms, district, url});
+        }
+        if(out.length) return out;
+      }
+    }
+    // Fallback pipe TXT
+    const lines = text.split('\n').filter(Boolean);
+    const arrays = lines.map(ln=> ln.includes(' | ')? ln.split(' | ').map(normalize) : ln.split('|').map(normalize));
+    // detect price-like column among first 12
+    const counts={};
+    for(let k=0;k<Math.min(arrays.length,800);k++){ const parts=arrays[k]; const L=Math.min(12,parts.length); for(let i=0;i<L;i++){ const d=String(parts[i]).replace(/^Ð¾Ñ‚\s*/i,'').replace(/[^0-9]/g,''); if(d.length>=5) counts[i]=(counts[i]||0)+1; } }
+    let iPrice=null, best=-1; for(const [i,sc] of Object.entries(counts)){ const s=+sc; if(s>best){best=s; iPrice=+i;} }
+    const out=[];
+    for(const parts of arrays){
+      const line = parts.join(' | ');
+      const url = parts.find(isHttp) || (line.match(/https?:\/\/\S+/i)||[])[0] || '';
+      let price=null; if(iPrice!=null && parts[iPrice]){ const d=String(parts[iPrice]).replace(/^Ð¾Ñ‚\s*/i,'').replace(/[^0-9]/g,''); if(d.length>=5) price=Number(d); }
+      if(price==null){ const m=line.match(/(?:^|\s|\|)(?:Ð¾Ñ‚\s*)?([\d\s\u00A0\u202f]{5,})(?:\s*(?:â‚¸|ã€’|KZT|Ñ‚Ð³|Ñ‚ÐµÐ½Ð³Ðµ))?(?=$|\s|\|)/i); if(m) price=Number(m[1].replace(/[^0-9]/g,'')); }
+      const ma = line.match(/([\d\.,]+)\s*(?:м2|м²|Ð¼2|Ð¼Â²|m2|m²|sqm)/i); const area = ma? Number(ma[1].replace(',', '.').replace(/\s/g,'')) : null;
+      const mr = line.match(/(\d+)\s*(?:-?\s*комн|rooms?)/i); const rooms = mr? Number(mr[1]) : null;
+      const mf = line.match(/(\d+)\s*\/\s*(\d+)\s*(?:ÑÑ‚Ð°Ð¶|ÑÑ‚\.?)/i) || line.match(/(\d+)\s*(?:ÑÑ‚Ð°Ð¶|ÑÑ‚\.?)/i); const floor = mf? Number(mf[1]) : null;
+      const ppm2 = (Number.isFinite(price)&&Number.isFinite(area)&&area>0)? price/area : null;
+      if(price!=null || area!=null || floor!=null) out.push({price, area, ppm2, floor, rooms, district:"", url});
+    }
+    return out;
+  }
+
+  const statsLine = arr => { if(!arr.length) return 'n=0'; const s=arr.reduce((a,b)=>a+b,0), mean=s/arr.length, med=quantile(arr,0.5), p10=quantile(arr,0.1), p90=quantile(arr,0.9); const min=Math.min(...arr), max=Math.max(...arr); return `n=${arr.length}, min=${fmt(min)}, p10=${fmt(p10)}, med=${fmt(med)}, mean=${fmt(mean)}, p90=${fmt(p90)}, max=${fmt(max)}`; };
+
+  function rowPasses(r){
+    for(const key of Object.keys(filters)){
+      const f = filters[key];
+      const v = r[key];
+      if(f.min!=null && !(Number.isFinite(v) && v>=f.min)) return false;
+      if(f.max!=null && !(Number.isFinite(v) && v<=f.max)) return false;
+      const b = brush[key];
+      if(b && !(Number.isFinite(v) && v>=b.xmin && v<=b.xmax)) return false;
+    }
+    return true;
+  }
+  function roomPasses(r){ return roomState.selected==null || r.rooms===roomState.selected; }
+  function districtPasses(r){ return !districtState.selected || r.district===districtState.selected; }
+  function baseRows(){ return rows.filter(r=>roomPasses(r) && districtPasses(r)); }
+  function splitSel(){ const sel=[], rest=[]; for(const r of baseRows()){ (rowPasses(r)?sel:rest).push(r); } return {sel,rest}; }
+  function updateRoomOptions(){
+    const vals = [...new Set(rows.map(r=>r.rooms).filter(Number.isInteger))].sort((a,b)=>a-b);
+    roomFilter.innerHTML = `<option value="">All rooms</option>` + vals.map(v=>`<option value="${v}">${v}</option>`).join('');
+    if(roomState.selected!=null && !vals.includes(roomState.selected)) roomState.selected = null;
+    roomFilter.value = roomState.selected==null ? '' : String(roomState.selected);
+    roomFilter.disabled = false;
+    roomInfo.textContent = vals.length ? `Detected rooms: ${vals.join(', ')}` : 'No rooms column detected; showing all.';
+  }
+  function updateDistrictOptions(){
+    const vals = [...new Set(rows.map(r=>String(r.district||'').trim()).filter(v=>v))].sort((a,b)=>a.localeCompare(b));
+    districtFilter.innerHTML = `<option value="">All districts</option>` + vals.map(v=>`<option value="${v}">${v}</option>`).join('');
+    if(districtState.selected && !vals.includes(districtState.selected)) districtState.selected = '';
+    districtFilter.value = districtState.selected || '';
+    districtFilter.disabled = false;
+    districtInfo.textContent = vals.length ? `Detected districts: ${vals.length}` : 'No district column detected; showing all.';
+  }
+
+  function drawOne(key, title){
+    const {sel} = splitSel();
+    const xAll = baseRows().map(r=>r[key]).filter(Number.isFinite);
+    const xSel = sel.map(r=>r[key]).filter(Number.isFinite);
+    const nbins = filters[key].nbins || 40;
+    const data=[ {type:'histogram', x:xAll, nbinsx:nbins, name:'All', opacity:0.35}, {type:'histogram', x:xSel, nbinsx:nbins, name:'Selected', opacity:0.95} ];
+    const layout={paper_bgcolor:'#141417',plot_bgcolor:'#141417',font:{color:'#e9eaee'},margin:{l:50,r:20,t:20,b:50},barmode:'overlay',xaxis:{title:title,gridcolor:'#22232a',tickformat:',d'},yaxis:{title:'Count',gridcolor:'#22232a'}};
+    layout.dragmode='select'; layout.selectdirection='h';
+    Plotly.newPlot(charts[key], data, layout, {responsive:true,displaylogo:false}).then(()=>{
+      const el = document.getElementById(charts[key]);
+      const getRange = (ev)=>{
+        if(ev && ev.range && Array.isArray(ev.range.x) && ev.range.x.length===2){
+          const a = Number(ev.range.x[0]), b = Number(ev.range.x[1]);
+          if(Number.isFinite(a) && Number.isFinite(b)) return [Math.min(a,b), Math.max(a,b)];
+        }
+        if(ev && ev.points && ev.points.length){
+          const xs = ev.points.map(p=>Number(p && p.x)).filter(Number.isFinite);
+          if(xs.length) return [Math.min(...xs), Math.max(...xs)];
+        }
+        return null;
+      };
+      el.on('plotly_selected', ev=>{
+        const r = getRange(ev);
+        brush[key] = r ? {xmin:r[0], xmax:r[1]} : null;
+        if(r) drawAll();
+      });
+      // Fallback for cases where histogram selection reports via relayout range keys.
+      el.on('plotly_relayout', ev=>{
+        if(!ev) return;
+        const hasRange = Object.prototype.hasOwnProperty.call(ev, 'xaxis.range[0]') && Object.prototype.hasOwnProperty.call(ev, 'xaxis.range[1]');
+        const hasAuto = Object.prototype.hasOwnProperty.call(ev, 'xaxis.autorange');
+        if(hasRange){
+          const a = Number(ev['xaxis.range[0]']), b = Number(ev['xaxis.range[1]']);
+          if(Number.isFinite(a) && Number.isFinite(b)){
+            brush[key] = {xmin:Math.min(a,b), xmax:Math.max(a,b)};
+            drawAll();
+          }
+        } else if(hasAuto && ev['xaxis.autorange']===true && brush[key]){
+          brush[key] = null;
+          drawAll();
+        }
+      });
+      el.on('plotly_doubleclick', ()=>{ brush[key]=null; drawAll(); });
+      document.getElementById(statsDiv[key]).innerHTML = `All: ${statsLine(xAll)}<br><b>Selected: ${statsLine(xSel)}</b>`;
+    });
+  }
+
+  function drawAll(){
+    drawOne('price','Price (₸)');
+    drawOne('ppm2','Price per m² (₸/m²)');
+    drawOne('area','Area (m²)');
+    drawOne('floor','Floor (current)');
+    const {sel} = splitSel();
+    const roomsTxt = roomState.selected==null ? 'all' : String(roomState.selected);
+    const districtTxt = districtState.selected || 'all';
+    document.getElementById('log').textContent = `Rooms: ${roomsTxt}. District: ${districtTxt}. Active brushes: ${Object.entries(brush).filter(([k,v])=>!!v).map(([k,v])=>`${k}: ${Math.round(v.xmin)}â€“${Math.round(v.xmax)}`).join(' | ') || 'none'}`;
+  }
+
+  function computeAutos(){
+    const active = baseRows();
+    const setAuto=(key)=>{ const arr=active.map(r=>r[key]).filter(Number.isFinite); const min=arr.length?Math.min(...arr):null; const max=arr.length?Math.max(...arr):null; document.getElementById('min_'+key).value = min ?? ''; document.getElementById('max_'+key).value = max ?? ''; filters[key].min = min; filters[key].max = max; };
+    setAuto('price'); setAuto('ppm2'); setAuto('area'); setAuto('floor');
+  }
+
+  // Panel controls wiring (Apply / Reset)
+  document.addEventListener('click', (e)=>{
+    const applyKey = e.target.getAttribute('data-apply');
+    const resetKey = e.target.getAttribute('data-reset');
+    if(applyKey){
+      const nbins = Number(document.getElementById('bins_'+applyKey).value) || filters[applyKey].nbins;
+      const min = Number(document.getElementById('min_'+applyKey).value); const max = Number(document.getElementById('max_'+applyKey).value);
+      filters[applyKey].nbins = Math.max(1, Math.min(200, nbins));
+      filters[applyKey].min = Number.isFinite(min)? min : null;
+      filters[applyKey].max = Number.isFinite(max)? max : null;
+      drawAll();
+    }
+    if(resetKey){
+      document.getElementById('bins_'+resetKey).value = (resetKey==='floor'?30:40);
+      filters[resetKey].nbins = (resetKey==='floor'?30:40);
+      // clear min/max and brush
+      document.getElementById('min_'+resetKey).value = '';
+      document.getElementById('max_'+resetKey).value = '';
+      filters[resetKey].min = null; filters[resetKey].max = null;
+      brush[resetKey] = null;
+      drawAll();
+    }
+  });
+
+  async function loadText(text){
+    rows = parseAny(text);
+    if(!rows.length){ document.getElementById('log').textContent = 'Could not parse any rows. Ensure columns contain Price / Size (m²) / Floor / Link.'; return; }
+    roomState.selected = null;
+    districtState.selected = '';
+    updateRoomOptions();
+    updateDistrictOptions();
+    document.getElementById('log').textContent = `Parsed ${rows.length} rows. Choose Rooms/District above, then drag to select on any chart; double-click to clear that chart.`;
+    computeAutos();
+    drawAll();
+  }
+
+  roomFilter.addEventListener('change', ()=>{
+    const v = roomFilter.value;
+    roomState.selected = v==='' ? null : Number(v);
+    for(const k of Object.keys(brush)) brush[k] = null;
+    computeAutos();
+    drawAll();
+  });
+
+  districtFilter.addEventListener('change', ()=>{
+    districtState.selected = districtFilter.value || '';
+    for(const k of Object.keys(brush)) brush[k] = null;
+    computeAutos();
+    drawAll();
+  });
+
+  const escapeHtml = s => String(s||'').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+
+  async function unlockDataMenu(){
+    const password = dataPassword.value || '';
+    dataStatus.textContent = 'Checking password...';
+    try{
+      const r = await fetch('/api/unlock', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({password})
+      });
+      const payload = await r.json().catch(()=>({}));
+      if(!r.ok) throw new Error(payload.error || 'Wrong password');
+      const files = payload.files || [];
+      dataSelect.innerHTML = '<option value="">Choose data file</option>' + files.map(f=>`<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join('');
+      dataSelect.disabled = false;
+      dataStatus.textContent = files.length ? `Unlocked: ${files.length} file(s)` : 'Unlocked, but no CSV/TXT files found in /data.';
+      if(files.length === 1){
+        dataSelect.value = files[0];
+        await loadDataFile(files[0]);
+      }
+    } catch(e){
+      dataSelect.disabled = true;
+      dataSelect.innerHTML = '<option value="">Choose data file</option>';
+      dataStatus.textContent = 'Access denied';
+      document.getElementById('log').textContent = 'Data menu is locked: '+(e.message||e);
+    }
+  }
+
+  async function loadDataFile(name){
+    if(!name) return;
+    document.getElementById('log').textContent = `Loading ${name}...`;
+    const r = await fetch('/api/data/' + encodeURIComponent(name));
+    if(!r.ok){
+      const payload = await r.json().catch(()=>({}));
+      document.getElementById('log').textContent = 'File load failed: ' + (payload.error || r.statusText || r.status);
+      return;
+    }
+    await loadText(await r.text());
+    document.getElementById('log').textContent = `Loaded ${name}. Parsed ${rows.length} rows. Choose Rooms/District above, then drag to select on any chart; double-click to clear that chart.`;
+  }
+
+  unlockDataBtn.addEventListener('click', unlockDataMenu);
+  dataPassword.addEventListener('keydown', e=>{ if(e.key==='Enter') unlockDataMenu(); });
+  dataSelect.addEventListener('change', async()=>{ await loadDataFile(dataSelect.value); });
+  clearAllBtn.addEventListener('click', ()=>{ rows=[]; roomState.selected=null; districtState.selected=''; updateRoomOptions(); updateDistrictOptions(); for(const k of Object.keys(filters)){ filters[k]={min:null,max:null,nbins:(k==='floor'?30:40)}; brush[k]=null; } ['chart_price','chart_ppm2','chart_area','chart_floor'].forEach(id=>Plotly.purge(id)); document.getElementById('log').textContent='Cleared.'; dataSelect.value=''; });
+
+  updateRoomOptions();
+  updateDistrictOptions();
+})();
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
